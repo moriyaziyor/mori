@@ -1,0 +1,6 @@
+{
+  "name": "Mori — Kitap Okuma Platformu",
+  "description": "Mori'nin kaleminden romantik hikâyeleri keşfet.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

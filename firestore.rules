@@ -1,0 +1,192 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isAdmin() {
+      return isVerifiedUser() && (
+        request.auth.token.email == 'veb.feza@gmail.com' ||
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    function isValidBook(data) {
+      return data.keys().hasAll([
+        'title', 'author', 'genre', 'synopsis', 'coverUrl',
+        'isPublished', 'isFeatured', 'isNew', 'isLocked',
+        'shopierUrl', 'views', 'chapterCount', 'createdAt', 'updatedAt'
+      ])
+      && data.keys().hasOnly([
+        'title', 'author', 'genre', 'synopsis', 'coverUrl',
+        'isPublished', 'isFeatured', 'isNew', 'isLocked',
+        'shopierUrl', 'printedUrl', 'views', 'chapterCount', 'createdAt', 'updatedAt'
+      ])
+      && data.title is string && data.title.size() >= 1 && data.title.size() <= 140
+      && data.author is string && data.author.size() >= 1 && data.author.size() <= 80
+      && data.genre is string && data.genre.size() >= 1 && data.genre.size() <= 60
+      && data.synopsis is string && data.synopsis.size() >= 1 && data.synopsis.size() <= 2000
+      && data.coverUrl is string && data.coverUrl.size() <= 500000
+      && data.isPublished is bool
+      && data.isFeatured is bool
+      && data.isNew is bool
+      && data.isLocked is bool
+      && data.shopierUrl is string && data.shopierUrl.size() <= 300
+      && (!('printedUrl' in data) || (data.printedUrl is string && data.printedUrl.size() <= 400))
+      && data.views is int && data.views >= 0
+      && data.chapterCount is int && data.chapterCount >= 0
+      && data.createdAt is timestamp
+      && data.updatedAt is timestamp;
+    }
+
+    function isValidChapter(data, bookId) {
+      return data.keys().hasAll([
+        'bookId', 'title', 'order', 'content',
+        'isLocked', 'isPublished', 'createdAt', 'updatedAt'
+      ])
+      && data.keys().hasOnly([
+        'bookId', 'title', 'order', 'content',
+        'isLocked', 'isPublished', 'createdAt', 'updatedAt'
+      ])
+      && isValidId(data.bookId)
+      && data.bookId == bookId
+      && data.title is string && data.title.size() >= 1 && data.title.size() <= 160
+      && data.order is int && data.order >= 1 && data.order <= 5000
+      && data.content is string && data.content.size() <= 200000
+      && data.isLocked is bool
+      && data.isPublished is bool
+      && data.createdAt is timestamp
+      && data.updatedAt is timestamp;
+    }
+
+    function isValidQuestion(data) {
+      return data.keys().hasAll([
+        'question', 'answer', 'status', 'createdAt', 'answeredAt'
+      ])
+      && data.keys().hasOnly([
+        'question', 'answer', 'status', 'createdAt', 'answeredAt'
+      ])
+      && data.question is string && data.question.size() >= 2 && data.question.size() <= 600
+      && data.answer is string && data.answer.size() <= 2000
+      && data.status in ['pending', 'answered']
+      && data.createdAt is timestamp
+      && data.answeredAt is timestamp;
+    }
+
+    match /books/{bookId} {
+      allow get: if isValidId(bookId) && (existing().isPublished == true || isAdmin());
+      allow list: if existing().isPublished == true || isAdmin();
+
+      allow create: if isValidId(bookId)
+        && isAdmin()
+        && isValidBook(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isValidId(bookId)
+        && isValidBook(incoming())
+        && incoming().createdAt == existing().createdAt
+        && (
+          (
+            isAdmin()
+            && incoming().updatedAt == request.time
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'title', 'author', 'genre', 'synopsis', 'coverUrl',
+              'isPublished', 'isFeatured', 'isNew', 'isLocked',
+              'shopierUrl', 'printedUrl', 'views', 'chapterCount', 'updatedAt'
+            ])
+          )
+          || (
+            existing().isPublished == true
+            && incoming().diff(existing()).affectedKeys().hasOnly(['views'])
+            && incoming().views == existing().views + 1
+          )
+        );
+
+      allow delete: if isValidId(bookId) && isAdmin();
+
+      match /chapters/{chapterId} {
+        allow get: if isValidId(bookId) && isValidId(chapterId) && (
+          isAdmin() || (
+            existing().isPublished == true
+            && get(/databases/$(database)/documents/books/$(bookId)).data.isPublished == true
+          )
+        );
+
+        allow list: if isValidId(bookId) && (
+          isAdmin() || (
+            existing().isPublished == true
+            && get(/databases/$(database)/documents/books/$(bookId)).data.isPublished == true
+          )
+        );
+
+        allow create: if isValidId(bookId) && isValidId(chapterId)
+          && isAdmin()
+          && isValidChapter(incoming(), bookId)
+          && exists(/databases/$(database)/documents/books/$(bookId))
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time;
+
+        allow update: if isValidId(bookId) && isValidId(chapterId)
+          && isAdmin()
+          && isValidChapter(incoming(), bookId)
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'title', 'order', 'content', 'isLocked', 'isPublished', 'updatedAt'
+          ]);
+
+        allow delete: if isValidId(bookId) && isValidId(chapterId) && isAdmin();
+      }
+    }
+
+    match /questions/{questionId} {
+      allow get: if isValidId(questionId) && (existing().status == 'answered' || isAdmin());
+      allow list: if existing().status == 'answered' || isAdmin();
+
+      allow create: if isValidId(questionId)
+        && isValidQuestion(incoming())
+        && incoming().status == 'pending'
+        && incoming().answer == ''
+        && incoming().createdAt == request.time
+        && incoming().answeredAt == request.time;
+
+      allow update: if isValidId(questionId)
+        && isAdmin()
+        && isValidQuestion(incoming())
+        && incoming().createdAt == existing().createdAt
+        && incoming().answeredAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['answer', 'status', 'answeredAt']);
+
+      allow delete: if isValidId(questionId) && isAdmin();
+    }
+
+    match /admins/{userId} {
+      allow get: if isValidId(userId) && (isAdmin() || (isVerifiedUser() && request.auth.uid == userId));
+      allow list: if isAdmin();
+      allow create, update, delete: if isValidId(userId) && isAdmin();
+    }
+  }
+}

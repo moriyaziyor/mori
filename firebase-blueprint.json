@@ -1,0 +1,224 @@
+{
+  "entities": {
+    "Book": {
+      "title": "Book",
+      "description": "A romantic novel or story published on Mori",
+      "type": "object",
+      "properties": {
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 140,
+          "description": "Title of the book"
+        },
+        "author": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80,
+          "description": "Author name"
+        },
+        "genre": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 60,
+          "description": "Literary genre"
+        },
+        "synopsis": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 2000,
+          "description": "Story summary"
+        },
+        "coverUrl": {
+          "type": "string",
+          "maxLength": 500000,
+          "description": "Cover image path or encoded image data URL"
+        },
+        "isPublished": {
+          "type": "boolean",
+          "description": "Whether the book is publicly visible"
+        },
+        "isFeatured": {
+          "type": "boolean",
+          "description": "Whether the book is highlighted in the homepage hero"
+        },
+        "isNew": {
+          "type": "boolean",
+          "description": "Whether the book carries the YENI highlight"
+        },
+        "isLocked": {
+          "type": "boolean",
+          "description": "Whether the entire book is locked for non-author readers"
+        },
+        "shopierUrl": {
+          "type": "string",
+          "maxLength": 300,
+          "description": "Shopier digital PDF purchase URL"
+        },
+        "printedUrl": {
+          "type": "string",
+          "maxLength": 400,
+          "description": "External purchase link for the printed edition"
+        },
+        "views": {
+          "type": "integer",
+          "description": "Reader view count"
+        },
+        "chapterCount": {
+          "type": "integer",
+          "description": "Published chapter count"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server creation timestamp"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server update timestamp"
+        }
+      },
+      "required": [
+        "title",
+        "author",
+        "genre",
+        "synopsis",
+        "coverUrl",
+        "isPublished",
+        "isFeatured",
+        "isNew",
+        "isLocked",
+        "shopierUrl",
+        "views",
+        "chapterCount",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "Chapter": {
+      "title": "Chapter",
+      "description": "A chapter (kat) belonging to a book",
+      "type": "object",
+      "properties": {
+        "bookId": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "maxLength": 128,
+          "description": "Parent book document ID"
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 160,
+          "description": "Chapter title"
+        },
+        "order": {
+          "type": "integer",
+          "description": "Sort order starting at 1"
+        },
+        "content": {
+          "type": "string",
+          "maxLength": 200000,
+          "description": "Rich HTML or prose content of the chapter"
+        },
+        "isLocked": {
+          "type": "boolean",
+          "description": "Whether this chapter requires Shopier PDF purchase for readers"
+        },
+        "isPublished": {
+          "type": "boolean",
+          "description": "Whether this chapter is published or draft"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server creation timestamp"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server update timestamp"
+        }
+      },
+      "required": [
+        "bookId",
+        "title",
+        "order",
+        "content",
+        "isLocked",
+        "isPublished",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "Question": {
+      "title": "Question",
+      "description": "Anonymous reader question and optional author reply",
+      "type": "object",
+      "properties": {
+        "question": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 600,
+          "description": "Anonymous reader question text"
+        },
+        "answer": {
+          "type": "string",
+          "maxLength": 2000,
+          "description": "Author reply text"
+        },
+        "status": {
+          "type": "string",
+          "enum": ["pending", "answered"],
+          "description": "Moderation status"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server creation timestamp"
+        },
+        "answeredAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when answered"
+        }
+      },
+      "required": ["question", "answer", "status", "createdAt", "answeredAt"]
+    },
+    "Admin": {
+      "title": "Admin",
+      "description": "Authorized author account mapping",
+      "type": "object",
+      "properties": {
+        "role": {
+          "type": "string",
+          "enum": ["admin"]
+        },
+        "email": {
+          "type": "string",
+          "maxLength": 200
+        }
+      },
+      "required": ["role", "email"]
+    }
+  },
+  "firestore": {
+    "/books/{bookId}": {
+      "schema": { "$ref": "#/entities/Book" },
+      "description": "Published and draft books catalog"
+    },
+    "/books/{bookId}/chapters/{chapterId}": {
+      "schema": { "$ref": "#/entities/Chapter" },
+      "description": "Chapters (katlar) belonging to a book"
+    },
+    "/questions/{questionId}": {
+      "schema": { "$ref": "#/entities/Question" },
+      "description": "Anonymous reader questions and author replies"
+    },
+    "/admins/{userId}": {
+      "schema": { "$ref": "#/entities/Admin" },
+      "description": "Author admin access records"
+    }
+  }
+}
